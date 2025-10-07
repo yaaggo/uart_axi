@@ -2,6 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
+
 entity uart_monitor is
     generic (
         g_clk_freq      : integer := 25_000_000;
@@ -36,12 +37,15 @@ architecture rtl of uart_monitor is
     
     signal r_debug_valid  : std_logic := '0';
     signal r_debug_error  : std_logic := '0';
+    
+    signal r_captured_data : std_logic_vector(7 downto 0) := (others => '0');
+    signal r_captured_parity : std_logic := '0';
 
 begin
 
-    o_debug_data   <= r_rx_data;
+    o_debug_data   <= r_captured_data;
     o_debug_valid  <= r_debug_valid;
-    o_debug_parity <= r_parity_bit;
+    o_debug_parity <= r_captured_parity;
     o_debug_error  <= r_debug_error;
     o_debug_frame  <= r_frame;
 
@@ -60,6 +64,8 @@ begin
                 r_rx_data <= (others => '0');
                 r_frame <= (others => '1');
                 r_frame_count <= 0;
+                r_captured_data <= (others => '0');
+                r_captured_parity <= '0';
             else
                 case r_state is
                     when s_idle =>
@@ -68,7 +74,7 @@ begin
                         if i_serial = '0' then
                             r_clk_counter <= 0;
                             r_state <= s_start_bit;
-                            r_frame(0) <= '0';
+                            r_frame(0) <= '0';  -- START bit
                             r_frame_count <= 1;
                         end if;
 
@@ -123,6 +129,9 @@ begin
                                                   r_rx_data(2) xor r_rx_data(3) xor
                                                   r_rx_data(4) xor r_rx_data(5) xor 
                                                   r_rx_data(6) xor r_rx_data(7);
+                            
+                            r_captured_data <= r_rx_data;
+                            r_captured_parity <= r_parity_bit;
                             
                             if r_parity_bit = v_calculated_parity and i_serial = '1' then
                                 r_debug_valid <= '1';
